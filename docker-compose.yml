@@ -1,0 +1,35 @@
+services:
+  monitoring:
+    build: ./app
+    image: vps-monitoring:latest
+    container_name: monitoring
+    restart: always
+    init: true
+    env_file: .env
+    environment:
+      - TZ=Europe/Paris
+    volumes:
+      - ./data:/data
+      - ./monitors.yml:/config/monitors.yml:ro   # import initial (voir monitors.example.yml)
+      - /proc:/host/proc:ro
+      - /sys/fs/cgroup:/host/cgroup:ro
+      - /var/run/docker.sock:/var/run/docker.sock   # lecture + démarrer/arrêter depuis l'interface
+      - ${DAILYSHORTS_DIR:-/opt/dailyshorts}/output:/dailyshorts/output   # vidéos dailyshorts (téléchargement / suppression)
+      - ${DAILYSHORTS_DIR:-/opt/dailyshorts}/public:/dailyshorts/public
+    mem_limit: 256m
+    networks:
+      - web
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      - traefik.http.routers.monitoring.rule=Host(`${MONITORING_HOST:?MONITORING_HOST manquant dans .env}`)
+      - traefik.http.routers.monitoring.entrypoints=websecure
+      - traefik.http.routers.monitoring.tls.certresolver=letsencrypt
+      - traefik.http.routers.monitoring.middlewares=monitoring-auth
+      - traefik.http.middlewares.monitoring-auth.basicauth.users=${MONITORING_BASICAUTH:?MONITORING_BASICAUTH manquant dans .env}
+      - traefik.http.middlewares.monitoring-auth.basicauth.realm=VPS Monitor
+      - traefik.http.services.monitoring.loadbalancer.server.port=8000
+
+networks:
+  web:
+    external: true

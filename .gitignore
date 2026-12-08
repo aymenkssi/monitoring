@@ -1,0 +1,12 @@
+# Secrets et configuration locale
+.env
+.credentials
+monitors.yml
+
+# Données (base SQLite : historique, réglages Telegram avec le token)
+data/
+
+# Divers
+__pycache__/
+*.pyc
+*.bak*

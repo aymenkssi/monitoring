@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VPS Monitor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f1729'/><path d='M5 18h5l3-8 5 14 3-6h6' fill='none' stroke='%2334d399' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#16213a"/><path d="M5 18h5l3-8 5 14 3-6h6" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div>
+      <h1 id="title">VPS Monitor</h1>
+      <div class="muted small" id="subtitle">Chargement…</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <button class="pill" id="tg-pill" type="button" title="Configurer les alertes Telegram">Telegram</button>
+    <button class="btn" id="open-tg" type="button">⚙ Alertes Telegram</button>
+    <span class="muted small" id="updated"></span>
+  </div>
+</header>
+
+<main>
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Ressources du serveur</h2>
+      <div class="seg" id="range-sys" role="group" aria-label="Période"></div>
+    </div>
+    <div class="legend" id="sys-legend"></div>
+    <div class="chart" id="chart-sys"></div>
+    <div class="chart-row">
+      <div><div class="sub-title">Charge moyenne (1 min)</div><div class="chart small-chart" id="chart-load"></div></div>
+      <div><div class="sub-title">Réseau (entrant / sortant)</div><div class="chart small-chart" id="chart-net"></div></div>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h2>Sites <span class="count" id="sites-count"></span></h2>
+        <div class="head-tools">
+          <input class="search" id="site-filter" placeholder="Filtrer…" aria-label="Filtrer les sites">
+          <button class="btn primary" id="add-site" type="button">+ Ajouter</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl" id="sites">
+          <thead><tr>
+            <th>Site</th><th>Historique</th><th class="num">Réponse</th>
+            <th class="num">24 h</th><th class="num">30 j</th><th class="num">TLS</th><th></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Événements</h2></div>
+      <ul class="events" id="events"></ul>
+    </div>
+  </section>
+
+  <section class="card" id="ds-card" hidden>
+    <div class="card-head">
+      <h2>Vidéos dailyshorts <span class="count" id="ds-count"></span></h2>
+      <div class="head-tools">
+        <button class="btn" id="ds-clean-all" type="button" title="Supprime images, sous-titres, voix et vidéos sans son des journées terminées ; garde les vidéos finales">Nettoyer tous les intermédiaires</button>
+        <button class="btn ghost" id="ds-refresh" type="button" title="Actualiser">↻</button>
+      </div>
+    </div>
+    <p class="muted small note" id="ds-summary"></p>
+    <div class="table-wrap">
+      <table class="tbl" id="ds-days">
+        <thead><tr><th>Journée</th><th>État</th><th>Vidéos</th><th class="num">Taille</th><th class="num">Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <details class="adv" id="ds-public-box">
+      <summary>Vidéos publiées (dossier <code>public/</code>) — <span id="ds-public-sum"></span></summary>
+      <p class="muted small">Ces fichiers sont servis publiquement (daily.creationapp.academy/shorts/) pour la publication sur les réseaux : supprimez seulement ceux déjà publiés.</p>
+      <table class="tbl" id="ds-public"><tbody></tbody></table>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Conteneurs Docker <span class="count" id="ctr-count"></span></h2>
+      <div class="head-tools">
+        <label class="small muted"><input type="checkbox" id="group-proj"> Grouper par projet</label>
+        <input class="search" id="ctr-filter" placeholder="Filtrer…" aria-label="Filtrer les conteneurs">
+      </div>
+    </div>
+    <p class="muted small note">CPU et mémoire exprimés en <b>% de la capacité totale du serveur</b> (<span id="cap"></span>).</p>
+    <div class="table-wrap">
+      <table class="tbl" id="ctrs">
+        <thead><tr>
+          <th data-sort="name">Conteneur</th><th data-sort="project">Projet</th><th data-sort="state">État</th>
+          <th data-sort="cpu_pct" class="bar-col">CPU</th><th data-sort="mem" class="bar-col">Mémoire</th><th class="num">Actions</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="detail">
+  <div class="dlg-head">
+    <div><h2 id="dlg-title"></h2><div class="muted small" id="dlg-sub"></div></div>
+    <div class="dlg-tools"><div class="seg" id="range-dlg" role="group" aria-label="Période"></div>
+    <button class="btn ghost" id="dlg-close" type="button" aria-label="Fermer">✕</button></div>
+  </div>
+  <div class="legend" id="dlg-legend"></div>
+  <div class="chart" id="chart-dlg"></div>
+  <div id="dlg-extra"></div>
+</dialog>
+
+<dialog id="tg-dlg" class="tg">
+  <div class="dlg-head">
+    <div><h2>Alertes Telegram</h2><div class="muted small">Recevez une notification quand un site tombe, qu'un conteneur s'arrête ou que le serveur sature.</div></div>
+    <div class="dlg-tools"><span class="pill" id="tg-state"></span><button class="btn ghost" id="tg-close" type="button" aria-label="Fermer">✕</button></div>
+  </div>
+  <ol class="steps">
+    <li id="st-1">
+      <div class="step-n">1</div>
+      <div class="step-body">
+        <h3>Créer le bot</h3>
+        <p>Dans Telegram, ouvrez <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, envoyez <code>/newbot</code>,
+        choisissez un nom puis un identifiant qui se termine par <code>bot</code>. BotFather répond avec un <b>token</b> de la forme <code>123456789:AAH…</code>.</p>
+      </div>
+    </li>
+    <li id="st-2">
+      <div class="step-n">2</div>
+      <div class="step-body">
+        <h3>Coller le token du bot</h3>
+        <div class="row">
+          <input class="input grow" id="tg-token" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AAH…">
+          <button class="btn" id="tg-verify" type="button">Vérifier</button>
+        </div>
+        <div class="small step-res" id="tg-token-res"></div>
+      </div>
+    </li>
+    <li id="st-3">
+      <div class="step-n">3</div>
+      <div class="step-body">
+        <h3>Choisir où envoyer les alertes</h3>
+        <p>Ouvrez <a id="tg-bot-link" href="#" target="_blank" rel="noopener">votre bot</a> et envoyez-lui <code>/start</code>
+        (pour un groupe : ajoutez le bot au groupe puis écrivez un message). Cliquez ensuite sur « Détecter ».</p>
+        <div class="row">
+          <button class="btn" id="tg-detect" type="button">Détecter les conversations</button>
+          <input class="input" id="tg-chat" placeholder="ou saisir le chat_id" spellcheck="false">
+        </div>
+        <div class="chips" id="tg-chats"></div>
+        <div class="small step-res" id="tg-chat-res"></div>
+      </div>
+    </li>
+    <li id="st-4">
+      <div class="step-n">4</div>
+      <div class="step-body">
+        <h3>Choisir les alertes</h3>
+        <div class="cats" id="tg-cats"></div>
+        <label class="switch"><input type="checkbox" id="tg-enabled"> <span>Alertes activées</span></label>
+      </div>
+    </li>
+    <li id="st-5">
+      <div class="step-n">5</div>
+      <div class="step-body">
+        <h3>Enregistrer et tester</h3>
+        <div class="row">
+          <button class="btn primary" id="tg-save" type="button">Enregistrer</button>
+          <button class="btn" id="tg-test" type="button">Envoyer un message de test</button>
+        </div>
+        <div class="small step-res" id="tg-save-res"></div>
+      </div>
+    </li>
+  </ol>
+</dialog>
+
+<dialog id="mon-dlg" class="tg">
+  <form id="mon-form" method="dialog" novalidate>
+    <div class="dlg-head">
+      <div><h2 id="mon-title">Ajouter un site</h2><div class="muted small">L'URL est testée à l'intervalle choisi ; une alerte part après plusieurs échecs consécutifs.</div></div>
+      <button class="btn ghost" id="mon-close" type="button" aria-label="Fermer">✕</button>
+    </div>
+    <div class="form-grid">
+      <label class="field span-2">URL à surveiller
+        <input class="input" name="url" type="url" required placeholder="https://exemple.fr/api/health" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Nom affiché
+        <input class="input" name="name" required maxlength="80" placeholder="exemple.fr" autocomplete="off"></label>
+      <label class="field">Groupe / projet <span class="muted">(facultatif)</span>
+        <input class="input" name="group" list="groups-list" placeholder="ex. waselni" autocomplete="off"></label>
+    </div>
+    <details class="adv">
+      <summary>Options avancées</summary>
+      <div class="form-grid">
+        <label class="field">Intervalle entre deux tests (s)<input class="input" name="interval" type="number" min="20" max="3600" step="1" placeholder="60"></label>
+        <label class="field">Délai max de réponse (s)<input class="input" name="timeout" type="number" min="1" max="60" step="1" placeholder="10"></label>
+        <label class="field">Échecs consécutifs avant alerte<input class="input" name="retries" type="number" min="1" max="10" step="1" placeholder="2"></label>
+        <label class="field">Codes HTTP acceptés<input class="input" name="expect" placeholder="200 à 399 par défaut — ex. 200, 401"></label>
+        <label class="field span-2">Mot-clé qui doit apparaître dans la page <span class="muted">(facultatif)</span><input class="input" name="keyword" placeholder="ex. Bienvenue" autocomplete="off"></label>
+        <label class="check span-2"><input type="checkbox" name="follow_redirects"> Suivre les redirections (sinon un code 3xx compte comme « en ligne »)</label>
+      </div>
+    </details>
+    <label class="check pause-row"><input type="checkbox" name="paused"> <span><b>En pause</b> — ne plus tester ni alerter (maintenance, site arrêté volontairement)</span></label>
+    <div class="small step-res" id="mon-res"></div>
+    <div class="form-actions">
+      <button class="btn danger" id="mon-delete" type="button">Supprimer</button>
+      <span class="grow"></span>
+      <button class="btn" id="mon-test" type="button">Tester l'URL</button>
+      <button class="btn primary" id="mon-save" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+<datalist id="groups-list"></datalist>
+<dialog id="video-dlg" class="tg">
+  <div class="dlg-head"><div><h2 id="video-title"></h2></div>
+    <div class="dlg-tools"><a class="btn" id="video-dl" href="#">⬇ Télécharger</a><button class="btn ghost" id="video-close" type="button" aria-label="Fermer">✕</button></div></div>
+  <video id="video-player" controls preload="metadata" style="width:100%;max-height:70vh;background:#000;border-radius:8px"></video>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+<div class="tooltip" id="tip" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
